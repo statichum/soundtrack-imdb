@@ -10,3 +10,19 @@ services:
     volumes:
       - ./matcher.py:/app/matcher.py:ro
     entrypoint: [python, -B, matcher.py]
+  login:
+    profiles: [check]
+    build: .
+    environment:
+      MB_BOT_USERNAME: ${MB_BOT_USERNAME:-}
+    secrets: [bot_password]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/pwuser:mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    shm_size: 256mb
+secrets:
+  bot_password:
+    environment: MB_BOT_PASSWORD

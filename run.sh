@@ -5,13 +5,13 @@ umask 077
 mkdir -p reports
 exec 9>reports/lock
 flock -n 9 || exit 1
-if [[ -f .env ]]; then source .env; fi
+if [[ -f .scan.env ]]; then source .scan.env; fi
 tmp=$(mktemp -d reports/.scan.XXXXXXXX)
 trap 'rm -rf -- "$tmp"' EXIT
 psql_in(){
  docker exec -i "$1" psql -XqAt -v ON_ERROR_STOP=1 -U "$2" -d "$3"
 }
-match(){ docker compose run --rm -T matcher "$@"; }
+match(){ docker compose --env-file /dev/null run --rm -T matcher "$@"; }
 psql_in "${MB_CONTAINER:-musicbrainz-docker-db-1}" "${MB_USER:-musicbrainz}" "${MB_DB:-musicbrainz_db}" <albums.sql >"$tmp/albums"
 match titles <"$tmp/albums" >"$tmp/titles"
 {
