@@ -2,7 +2,7 @@
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from playwright.sync_api import sync_playwright
 
 HOSTS = {'musicbrainz.org', 'metabrainz.org'}
@@ -24,7 +24,13 @@ def check():
         browser = pw.chromium.launch()
         page = browser.new_page(user_agent=USER_AGENT, locale='en-US')
         page.route('**/*', lambda r: r.continue_() if official(r.request.url) else r.abort())
+        def status(response):
+            if response.request.resource_type == 'document' and official(response.url):
+                print(urlsplit(response.url).hostname, response.status, flush=True)
+
+        page.on('response', status)
         page.goto('https://musicbrainz.org/login', wait_until='domcontentloaded', timeout=60000)
+        print('Looking for login form', flush=True)
         field = page.locator('input[type=password]:visible')
         field.wait_for(timeout=20000)
         form = field.locator('xpath=ancestor::form[1]')
@@ -36,9 +42,15 @@ def check():
             return
         name.fill(user)
         field.fill(password)
-        field.press('Enter')
-        page.wait_for_url('https://musicbrainz.org/**', timeout=30000)
-        page.locator('a[href*="/user/"]').filter(has_text=user).first.wait_for(state='attached',timeout=15000)
+        print('Submitting login once', flush=True)
+        field.press('Enter', no_wait_after=True)
+        page.wait_for_url('https://musicbrainz.org/**', timeout=60000, wait_until='commit')
+        print('Checking for signed-in editor', flush=True)
+        page.locator('a[href^="/logout"]').first.wait_for(state='attached', timeout=45000)
+        paths = page.locator('a[href^="/user/"]').evaluate_all(
+            'links => links.map(a => a.pathname)')
+        if not any(unquote(path).casefold() == '/user/' + user.casefold() for path in paths):
+            sys.exit('Authenticated, but the expected editor profile was not found.')
         print('MusicBrainz login verified. No edits submitted.')
 
 
