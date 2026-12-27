@@ -16,7 +16,6 @@ services:
     environment:
       MB_BOT_USERNAME: ${MB_BOT_USERNAME:-}
     secrets: [bot_password]
-    read_only: true
     tmpfs:
       - /tmp:mode=1777
       - /home/pwuser:mode=1777
