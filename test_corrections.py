@@ -23,7 +23,7 @@ class CorrectionTests(unittest.TestCase):
             self.assertTrue(reason(self.row,records.get))
         self.assertTrue(reason(self.row,{}.get))
         self.row['album']['pending'] = 1
-        self.assertTrue(reason(self.row,self.records.get))
+        self.assertIsNone(reason(self.row,self.records.get))
 
     def test_hold_messages(self):
         self.row['hold'] = 'Unconfirmed'

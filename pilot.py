@@ -2,7 +2,7 @@
 import sys
 import time
 from pathlib import Path
-from login import session
+import re
 
 PILOT = [
     ('bec518e1-f7ff-4fc8-831d-8203e3338ace', 'A Big Bold Beautiful Journey', 2025,
@@ -21,16 +21,56 @@ def visit(page, url, selector):
         raise ValueError('Page unavailable')
     print('Waiting for',selector)
     page.locator(selector).first.wait_for(state='attached', timeout=65000)
-    if page.url.split('?')[0] != url or not page.locator('a[href^="/logout"]').count():
+    if page.url.split('?')[0] != url.split('?')[0] or not page.locator('a[href^="/logout"]').count():
         raise ValueError('Unexpected page')
+
+
+class PendingIMDb(ValueError):
+    pass
+
+
+def check_pending(page, base):
+    seen = set()
+    total = None
+    number = 1
+    while True:
+        url = base + '/open_edits' + (f'?page={number}' if number > 1 else '')
+        visit(page, url, '.search-toggle strong')
+        label = page.locator('.search-toggle strong').first.inner_text().strip()
+        count = re.fullmatch(r'Found ([0-9,]+) edits?', label)
+        if not count:
+            raise ValueError('Unknown open edit count')
+        current = int(count[1].replace(',', ''))
+        if total is None:
+            total = current
+        if current != total:
+            raise ValueError('Open edits changed')
+        rows = page.locator('#edits .edit-list').evaluate_all("""els => els.map(e => {
+            const details = e.querySelector('.edit-details');
+            return [e.querySelector('input[name$=".edit_id"]')?.value,
+                    e.querySelector('.edit-header')?.className,
+                    details?.textContent,
+                    details && Array.from(details.querySelectorAll('a'), a => a.href)];
+        })""")
+        for identifier, header, details, links in rows:
+            if not identifier or identifier in seen or not header or not details:
+                raise ValueError('Incomplete open edit')
+            seen.add(identifier)
+            if 'relationship' in header and (
+                    re.search(r'(?i)\bimdb\.com/', ' '.join(links + [details]))
+                    or re.search(r'(?i)\bimdb\b', details)):
+                raise PendingIMDb('Pending IMDb edit ' + identifier)
+        if len(seen) == total:
+            return
+        if not rows or len(seen) > total:
+            raise ValueError('Incomplete open edit list')
+        number += 1
 
 
 def prepare(page, group, film, year, artist, imdb, source):
     base = 'https://musicbrainz.org/release-group/' + group
     url = 'https://www.imdb.com/title/' + imdb + '/'
-    visit(page, base + '/open_edits', '.search-toggle strong')
-    if page.locator('.search-toggle strong').first.inner_text().strip() != 'Found 0 edits':
-        raise ValueError('Open edits')
+    check_pending(page, base)
     visit(page, base + '/edit', '.external-link-item input[type=url]')
     title = page.locator('input[name="edit-release-group.name"]').input_value()
     if not title.startswith(film) or 'Soundtrack' not in title or artist not in page.title():
@@ -65,6 +105,7 @@ def prepare(page, group, film, year, artist, imdb, source):
 
 
 def main():
+    from login import session
     execute = sys.argv[1:] == ['--submit-three']
     with session() as (page, user):
         if user != 'GateweaveSoundtracksBot':
@@ -75,7 +116,11 @@ def main():
             if marker.exists():
                 print('Already attempted. Inspect history.')
                 continue
-            submit = prepare(page, *record)
+            try:
+                submit = prepare(page, *record)
+            except PendingIMDb as exc:
+                print(exc)
+                continue
             if execute:
                 marker.touch(exist_ok=False)
                 with page.expect_response(lambda r: r.request.method == 'POST' and

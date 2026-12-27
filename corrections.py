@@ -50,14 +50,12 @@ def audit(report, fetch=lookup):
 
 
 def prepare(page, row):
-    from pilot import visit
+    from pilot import check_pending, visit
     album, film = row['album'], row['film']
     base = 'https://musicbrainz.org/release-group/' + album['group']
     old = album['imdb'][0]
     new = 'https://www.imdb.com/title/' + film['imdb'] + '/'
-    visit(page, base + '/open_edits', '.search-toggle strong')
-    if page.locator('.search-toggle strong').first.inner_text().strip() != 'Found 0 edits':
-        raise ValueError('Pending edits')
+    check_pending(page, base)
     visit(page, base + '/edit', '.external-link-item input[type=url]')
     if (page.locator('input[name="edit-release-group.name"]').input_value() != album['title']
             or page.locator('input[name="edit-release-group.comment"]').input_value()
@@ -95,7 +93,7 @@ def prepare(page, row):
 
 def submit(report):
     from login import session
-    from pilot import visit
+    from pilot import PendingIMDb, visit
     from alerts import discord
     candidates = [r for r in report['checks'] if r.get('hold', True) is None]
     if not candidates:
@@ -125,6 +123,9 @@ def submit(report):
                 if user not in first.inner_text() or row['film']['imdb'] not in first.inner_text():
                     raise ValueError('Submission not confirmed')
                 edit = first.locator('input[name$=".edit_id"]').input_value()
+            except PendingIMDb as exc:
+                discord(f'{exc} · correction deferred · <{url}/open_edits>')
+                continue
             except Exception:
                 discord(f'Check correction manually · <{url}/edits>')
                 sys.exit('Stopped on unexpected live state')

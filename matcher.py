@@ -27,7 +27,7 @@ def classify(album, films):
         return ('linked_missing_id' if album['imdb'] else 'missing_id'), None
     same_year = album['year'] and str(album['year']) == (f['date'] or '')[:4]
     strict = bool(same_year and album['official']
-                  and not album['pending'] and not album['comment']
+                  and not album['comment']
                   and len(f['composers']) == 1 and len(key(album)) >= 4
     )
     if album['imdb']:

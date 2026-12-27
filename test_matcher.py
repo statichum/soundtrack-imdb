@@ -28,7 +28,7 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(result['checks'][0]['state'], 'strict_conflict')
 
     def test_uncertain(self):
-        for change in (dict(official=False),dict(year=2018),dict(pending=1),
+        for change in (dict(official=False),dict(year=2018),
                        dict(comment='TV')):
             self.assertEqual(classify(dict(album,**change),[film])[0], 'withheld')
         self.assertEqual(classify(album,[dict(film,imdb=None)])[0], 'missing_id')
