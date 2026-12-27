@@ -22,6 +22,8 @@ services:
     volumes:
       - ./alerts.py:/app/alerts.py:ro
       - ./summary.py:/app/summary.py:ro
+      - ./matcher.py:/app/matcher.py:ro
+      - ./corrections.py:/app/corrections.py:ro
     entrypoint: [python, -B, /app/summary.py]
   login:
     profiles: [check]
@@ -32,6 +34,22 @@ services:
     tmpfs:
       - /tmp:mode=1777
       - /home/pwuser:mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    shm_size: 256mb
+  corrections:
+    profiles: [corrections]
+    build: .
+    entrypoint: [python, -Bu, /app/corrections.py]
+    environment:
+      MB_BOT_USERNAME: ${MB_BOT_USERNAME:-}
+      HOSTNAME_LABEL: ${HOSTNAME_LABEL:-}
+    secrets: [bot_password, discord_url]
+    volumes:
+      - feedback_state:/state
+      - ./pilot.py:/app/pilot.py:ro
+      - ./matcher.py:/app/matcher.py:ro
+      - ./corrections.py:/app/corrections.py:ro
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     shm_size: 256mb

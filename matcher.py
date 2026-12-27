@@ -17,16 +17,16 @@ def key(album):
 
 def classify(album, films):
     artist = album['artist'].casefold()
-    matches = [f for f in films if artist in [n.casefold() for n in f['composers'] if n]]
+    matches = [f for f in films if artist and f['key'] == key(album) and artist in [n.casefold() for n in f['composers'] if n]]
     if not matches:
         return None
     if len(matches) != 1:
-        return 'ambiguous', None
+        return ('linked_ambiguous' if album['imdb'] else 'ambiguous'), None
     f = matches[0]
     if not re.fullmatch(r'tt[0-9]{7,}', f['imdb'] or ''):
-        return 'missing_id', None
+        return ('linked_missing_id' if album['imdb'] else 'missing_id'), None
     same_year = album['year'] and str(album['year']) == (f['date'] or '')[:4]
-    strict = bool(same_year and FILM.search(album['title']) and album['official']
+    strict = bool(same_year and album['official']
                   and not album['pending'] and not album['comment']
                   and len(f['composers']) == 1 and len(key(album)) >= 4
     )
@@ -47,17 +47,21 @@ def scan(rows):
             films[row['key']].append(row)
     if not albums or not films:
         raise ValueError('Incomplete catalogue export')
-    counts, items = defaultdict(int), []
+    counts, items, checks = defaultdict(int), [], []
     for a in albums:
         result = classify(a, films[key(a)])
         if not result:
             continue
         state, f = result
         counts[state] += 1
-        if state in ('review', 'strict_conflict'):
+        if state in ('strict_conflict','other_conflict','multiple_or_invalid_links','linked_ambiguous','linked_missing_id'):
+            checks.append(dict(state=state, album=a, film=f))
+        if state == 'review':
+            if not FILM.search(a['title']):
+                counts['without_suffix'] += 1
             items.append(dict(state=state, album=a, film=f))
     items.sort(key=lambda r: (-r['album']['year'],r['album']['title'],r['album']['group']))
-    return dict(albums=len(albums), counts=dict(counts), items=items)
+    return dict(albums=len(albums), counts=dict(counts), items=items, checks=checks)
 
 
 def render(report):
@@ -67,7 +71,7 @@ def render(report):
 <input placeholder="Filter by film or composer" oninput="for(const a of document.querySelectorAll('article'))a.hidden=!a.textContent.toLowerCase().includes(this.value.toLowerCase())">''')
     for r in report['items']:
         a, f = r['album'], r['film']
-        if r['state'] == 'strict_conflict':
+        if r['state'] != 'review':
             continue
         esc = html.escape
         mb = 'https://musicbrainz.org/release-group/' + esc(a['group'])

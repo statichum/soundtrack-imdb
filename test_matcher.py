@@ -19,9 +19,17 @@ class MatchTests(unittest.TestCase):
             self.assertEqual(classify(album, [other, film]), ('review', film))
         self.assertEqual(classify(album, [film, dict(film, imdb='tt7654321')])[0], 'ambiguous')
 
+    def test_album_without_suffix(self):
+        self.assertEqual(classify(dict(album,title='Example'), [film])[0], 'review')
+        self.assertIsNone(classify(dict(album,title='Other'), [film]))
+        linked = dict(album, title='Example', imdb=['https://www.imdb.com/title/tt1234568/'], group='g')
+        result = scan([linked, film])
+        self.assertFalse(result['items'])
+        self.assertEqual(result['checks'][0]['state'], 'strict_conflict')
+
     def test_uncertain(self):
         for change in (dict(official=False),dict(year=2018),dict(pending=1),
-                       dict(title='Example'),dict(comment='TV')):
+                       dict(comment='TV')):
             self.assertEqual(classify(dict(album,**change),[film])[0], 'withheld')
         self.assertEqual(classify(album,[dict(film,imdb=None)])[0], 'missing_id')
 

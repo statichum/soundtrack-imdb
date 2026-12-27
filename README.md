@@ -1,6 +1,6 @@
 # Soundtrack IMDb helper
 
-A monthly, read-only shortlist of missing MusicBrainz release group IMDb relationships. Review the evidence before editing. There is no automatic submission.
+A monthly, read-only shortlist of missing MusicBrainz release group IMDb relationships. Review the evidence before editing. Scheduled scans do not submit edits.
 
 ## Run
 
@@ -14,7 +14,7 @@ Example crontab for 04:20 on the first day of each month in the host timezone
 
 ## Evidence
 
-Limit the scan to Album groups with the Soundtrack secondary type and a single artist credit excluding Various Artists. Remove common score or soundtrack suffixes. Match the exact lowercased title against the active film catalogue and compare the credited artist name to Original Music Composer. Require an explicit film suffix, same year, official release, no group disambiguation or pending group edits, a single composer, a unique candidate, a title of at least four characters and a valid film IMDb ID. Existing links serve as controls. Never replace them. Names are not identity proof. The local catalogue and pending counts may be incomplete.
+Limit the scan to Album groups with the Soundtrack secondary type and a single artist credit excluding Various Artists. Remove common score or soundtrack suffixes. Match the exact lowercased title against the active film catalogue and compare the credited artist name to Original Music Composer. Require the same year, official release, no group disambiguation or pending group edits, a single composer, a unique candidate, a title of at least four characters and a valid film IMDb ID. Existing links serve as controls. Never replace them. Names are not identity proof. The local catalogue and pending counts may be incomplete.
 
 Check a label or composer source, the official release group and open edits before adding the IMDb title URL in the official editor. Leave contradictions unresolved. Do not submit work using an automated account until MusicBrainz designates it as Bot and its source is published. See [bot conduct](https://musicbrainz.org/doc/Code_of_Conduct/Bots) and [IMDb relationship](https://musicbrainz.org/relationship/85b0a010-3237-47c7-8476-6fcefd4761af).
 
@@ -49,3 +49,11 @@ Each run of run.sh that acquires the scan lock attempts one Discord summary on e
     docker compose run --rm -T summary 0 complete --preview < reports/latest.json
 
 Feedback polling and the manual pilot are separate from the monthly scan.
+
+## Corrections
+
+Soundtrack album classification comes from MusicBrainz. Film wording in the album name is optional. The additions count includes only matching groups without IMDb links in the snapshot. Check live links and pending edits before any submission.
+
+The scan checks conflicts separately against IMDb title metadata. Missing IDs, possible redirects, ambiguous matches and weak evidence stay unchanged and appear in the Discord review list. No catalogue uploads are needed. Only the conflicting title identifiers are looked up.
+
+After approval, an operator can run `./run.sh --submit-corrections` for a fresh scan plus verified replacements. This requires Bot status, checks live album details and pending edits again and stops on an unexpected form or unverified submission. Inspect the attempt marker and edit history before retrying. The ordinary monthly command never writes to MusicBrainz.
