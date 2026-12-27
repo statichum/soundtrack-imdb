@@ -18,17 +18,14 @@ def summary(seconds, stage, report=None):
               else 'No MusicBrainz edits submitted.')
     def total(*keys):
         return sum(counts.get(k, 0) for k in keys)
-    collisions = (f"{total('same_year_collision'):,} same-year collisions · "
-                  if total('same_year_collision') else '')
-    return (f'**Soundtrack scan complete** · {duration}\n'
-            f"{report['albums']:,} albums checked · {total('review'):,} missing IMDb links eligible\n"
-            f"{collisions}"
-            f"{total('ambiguous'):,} ambiguous · {total('missing_id'):,} missing IDs · "
+    films = len({r['film']['imdb'] for r in report['items'] if r['state'] == 'review'})
+    held = len(report.get('checks', [])) - ready
+    return (f'**Soundtrack scan complete** · {duration} · {report["albums"]:,} albums checked\n'
+            f"**{total('review'):,} missing IMDb links matched across {films:,} films** · pending live checks\n"
+            f"Other unlinked albums · {total('ambiguous'):,} ambiguous · {total('missing_id'):,} missing IDs · "
             f"{total('withheld'):,} withheld\n"
-            f"Existing IMDb links · {total('strict_agree','other_agree'):,} agreed · "
-            f"{total('strict_conflict','other_conflict'):,} conflicts · "
-            f"{total('multiple_or_invalid_links'):,} multiple or invalid\n"
-            f"{ready} proposed corrections · {status}")
+            f"Existing links · Proposed corrections {ready:,} · {held:,} held for review\n"
+            f"{status}")
 
 
 def holds(report):
