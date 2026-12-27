@@ -22,6 +22,29 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     shm_size: 256mb
+  feedback:
+    profiles: [feedback]
+    build: .
+    restart: unless-stopped
+    entrypoint: [python, -Bu, /app/alerts.py]
+    environment:
+      MB_BOT_USERNAME: ${MB_BOT_USERNAME:-}
+      HOSTNAME_LABEL: ${HOSTNAME_LABEL:-}
+    secrets: [bot_password, discord_url]
+    volumes:
+      - feedback_state:/state
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "find /state -name '*.ok' -mmin -100 | grep -q ."]
+      interval: 60s
+      retries: 3
+      start_period: 3m
+volumes:
+  feedback_state:
 secrets:
   bot_password:
     environment: MB_BOT_PASSWORD
+  discord_url:
+    environment: DISCORD_WEBHOOK_URL

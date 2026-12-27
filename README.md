@@ -20,7 +20,7 @@ Check a label or composer source, the official release group and open edits befo
 
 ## Sign-in check
 
-The monthly job ignores .env. Only the separate, manually launched login service uses the bot identity. Run these commands from the project directory. Create .env only if it does not exist.
+The monthly job ignores .env. The login checker and feedback watcher use the bot identity. Run these commands from the project directory. Create .env only if it does not exist.
 
     test -e .env || install -m 600 .env.example .env
     nano .env
@@ -29,3 +29,15 @@ The monthly job ignores .env. Only the separate, manually launched login service
     docker compose run --rm -T login
 
 Use the dedicated MetaBrainz username and password, single-quoted in .env. Never commit or share them. Compose passes the password as a mounted secret. Probe mode checks the official login form without filling it. Login mode makes one sign-in attempt, checks the account link and discards the browser session. Extra authentication or consent may require manual setup. Neither mode edits MusicBrainz or runs on schedule.
+
+## Discord feedback alerts
+
+Set DISCORD_WEBHOOK_URL and optionally HOSTNAME_LABEL in the private .env file. Use a Discord webhook dedicated to the intended channel. Verify it without sending a message, then start the separate watcher.
+
+    docker compose run --rm -T feedback --verify
+    docker compose up -d --build feedback
+    docker compose logs --tail=20 feedback
+
+Every 30 minutes the watcher reads the authenticated editor’s history, including closed edits. It sends an edit link and counts for new notes by other editors or an increase in active No votes. The first check includes existing feedback. No note bodies or voter identities are sent. A vote withdrawn or replaced between polls may go undetected. Messages cannot trigger mentions. If three consecutive checks fail the watcher tries to warn the same channel. Monitor Docker health separately in case Discord itself fails.
+
+The named feedback_state volume retains note IDs and last seen vote counts. Keep this volume when upgrading to avoid repeat alerts. Login sessions stay in memory. The watcher has no editing or voting actions.
