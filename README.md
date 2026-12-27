@@ -41,3 +41,11 @@ Set DISCORD_WEBHOOK_URL and optionally HOSTNAME_LABEL in the private .env file. 
 Every 30 minutes the watcher reads the authenticated editor’s history, including closed edits. It sends an edit link and counts for new notes by other editors or an increase in active No votes. The first check includes existing feedback. No note bodies or voter identities are sent. A vote withdrawn or replaced between polls may go undetected. Messages cannot trigger mentions. If three consecutive checks fail the watcher tries to warn the same channel. Monitor Docker health separately in case Discord itself fails.
 
 The named feedback_state volume retains note IDs and last seen vote counts. Keep this volume when upgrading to avoid repeat alerts. Login sessions stay in memory. The watcher has no editing or voting actions.
+
+## Scan summaries
+
+Each run of run.sh that acquires the scan lock attempts one Discord summary on exit. The summary service gets the webhook and label only. It reports elapsed time, candidate totals and existing link checks, or the failed stage. A delivery error goes to stderr and preserves the original scan exit code. Preview the previous report without posting or scanning with
+
+    docker compose run --rm -T summary 0 complete --preview < reports/latest.json
+
+Feedback polling and the manual pilot are separate from the monthly scan.

@@ -5,20 +5,40 @@ umask 077
 mkdir -p reports
 exec 9>reports/lock
 flock -n 9 || exit 1
+stage=setup
+tmp=''
+finish(){
+ local status=$? input=/dev/null
+ trap - EXIT
+ set +e
+ if [[ -n "$tmp" ]]; then rm -rf -- "$tmp"; fi
+ if [[ "$status" == 0 ]]; then
+  stage=complete
+  input="reports/$stamp.json"
+ fi
+ docker compose run --rm -T summary "$SECONDS" "$stage" <"$input" ||
+  echo 'Discord summary delivery failed' >&2
+ exit "$status"
+}
+trap finish EXIT
 if [[ -f .scan.env ]]; then source .scan.env; fi
 tmp=$(mktemp -d reports/.scan.XXXXXXXX)
-trap 'rm -rf -- "$tmp"' EXIT
+stage="MusicBrainz export"
 psql_in(){
  docker exec -i "$1" psql -XqAt -v ON_ERROR_STOP=1 -U "$2" -d "$3"
 }
 match(){ docker compose --env-file /dev/null run --rm -T matcher "$@"; }
 psql_in "${MB_CONTAINER:-musicbrainz-docker-db-1}" "${MB_USER:-musicbrainz}" "${MB_DB:-musicbrainz_db}" <albums.sql >"$tmp/albums"
+stage="title extraction"
 match titles <"$tmp/albums" >"$tmp/titles"
+stage="film lookup"
 {
  echo "begin; set local statement_timeout='120s'; create temporary table wanted(title text primary key); copy wanted from stdin with (format csv);"
  cat "$tmp/titles" films.sql
 } | psql_in "${FILM_CONTAINER:-gateweave-db-1}" "${FILM_USER:-gateweave}" "${FILM_DB:-gateweave}" >"$tmp/films"
+stage=matching
 cat "$tmp/albums" "$tmp/films" | match report >"$tmp/report.json"
+stage="report generation"
 match html <"$tmp/report.json" >"$tmp/index.html"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 mv "$tmp/report.json" "reports/$stamp.json"

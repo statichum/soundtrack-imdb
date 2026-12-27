@@ -10,6 +10,19 @@ services:
     volumes:
       - ./matcher.py:/app/matcher.py:ro
     entrypoint: [python, -B, matcher.py]
+  summary:
+    profiles: [summary]
+    image: python:3.13-slim
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      HOSTNAME_LABEL: ${HOSTNAME_LABEL:-}
+    secrets: [discord_url]
+    volumes:
+      - ./alerts.py:/app/alerts.py:ro
+      - ./summary.py:/app/summary.py:ro
+    entrypoint: [python, -B, /app/summary.py]
   login:
     profiles: [check]
     build: .
