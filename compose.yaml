@@ -1,0 +1,12 @@
+services:
+  matcher:
+    image: python:3.13-slim
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    user: "65534:65534"
+    working_dir: /app
+    volumes:
+      - ./matcher.py:/app/matcher.py:ro
+    entrypoint: [python, -B, matcher.py]
