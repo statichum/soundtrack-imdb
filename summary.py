@@ -12,9 +12,11 @@ def summary(seconds, stage, report=None):
     counts = report['counts']
     def total(*keys):
         return sum(counts.get(k, 0) for k in keys)
+    collisions = (f"{total('same_year_collision'):,} same-year collisions · "
+                  if total('same_year_collision') else '')
     return (f'**Soundtrack scan complete** · {duration}\n'
             f"{report['albums']:,} albums checked · {total('review'):,} candidates for review\n"
-            f"{total('same_year_collision'):,} same-year collisions · "
+            f"{collisions}"
             f"{total('ambiguous'):,} ambiguous · {total('missing_id'):,} missing IDs · "
             f"{total('withheld'):,} withheld\n"
             f"Existing IMDb links · {total('strict_agree','other_agree'):,} agreed · "

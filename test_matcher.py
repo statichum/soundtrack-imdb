@@ -12,7 +12,12 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(classify(album,[film])[0], 'review')
         self.assertIsNone(classify(album,[dict(film,composers=['Other'])]))
         self.assertEqual(classify(album,[film,film])[0], 'ambiguous')
-        self.assertEqual(classify(album,[film,dict(film,composers=[])])[0], 'same_year_collision')
+
+    def test_same_year_unique_composer(self):
+        for credits in ([], ['Different Composer']):
+            other = dict(film, imdb='tt7654321', composers=credits)
+            self.assertEqual(classify(album, [other, film]), ('review', film))
+        self.assertEqual(classify(album, [film, dict(film, imdb='tt7654321')])[0], 'ambiguous')
 
     def test_uncertain(self):
         for change in (dict(official=False),dict(year=2018),dict(pending=1),

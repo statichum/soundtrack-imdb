@@ -6,7 +6,7 @@ A monthly, read-only shortlist of missing MusicBrainz release group IMDb relatio
 
 Run `./run.sh` on a Linux host with Bash, flock, Docker Compose and the two PostgreSQL containers. Optional trusted shell settings in .scan.env override MB_CONTAINER, MB_USER, MB_DB, FILM_CONTAINER, FILM_USER and FILM_DB. The default adapters expect a MusicBrainz mirror and Gateweave's active TMDB film catalogue. The host runs psql inside each DB container with local authentication. The matcher has no network, credentials or Docker socket. Only title keys enter a temporary table in the film database and the transaction rolls back.
 
-Open reports/index.html locally. The latest JSON and timestamped snapshots stay under reports. A failed job leaves the previous report in place. The HTML includes a separate warning for title collisions. The JSON also retains strict conflicts for auditing. Run `python3 -m unittest` for synthetic checks.
+Open reports/index.html locally. The latest JSON and timestamped snapshots stay under reports. A failed job leaves the previous report in place. A same-year title collision is resolved when just one film matches the album artist by composer credit. Multiple matching films remain ambiguous. The JSON also retains strict conflicts for auditing. Run `python3 -m unittest` for synthetic checks.
 
 Example crontab for 04:20 on the first day of each month in the host timezone
 

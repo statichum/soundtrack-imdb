@@ -26,17 +26,16 @@ def classify(album, films):
     if not re.fullmatch(r'tt[0-9]{7,}', f['imdb'] or ''):
         return 'missing_id', None
     same_year = album['year'] and str(album['year']) == (f['date'] or '')[:4]
-    strong = bool(same_year and FILM.search(album['title']) and album['official']
+    strict = bool(same_year and FILM.search(album['title']) and album['official']
                   and not album['pending'] and not album['comment']
                   and len(f['composers']) == 1 and len(key(album)) >= 4
     )
-    strict = strong and sum((v['date'] or '')[:4] == str(album['year']) for v in films) == 1
     if album['imdb']:
         ids = [m[1] for u in album['imdb'] if (m := IMDB.fullmatch(u))]
         if len(ids) != 1 or len(album['imdb']) != 1:
             return 'multiple_or_invalid_links', None
         return ('strict_' if strict else 'other_') + ('agree' if ids[0] == f['imdb'] else 'conflict'), f
-    return ('review' if strict else 'same_year_collision' if strong else 'withheld'), f
+    return ('review' if strict else 'withheld'), f
 
 
 def scan(rows):
@@ -55,7 +54,7 @@ def scan(rows):
             continue
         state, f = result
         counts[state] += 1
-        if state in ('review', 'strict_conflict', 'same_year_collision'):
+        if state in ('review', 'strict_conflict'):
             items.append(dict(state=state, album=a, film=f))
     items.sort(key=lambda r: (-r['album']['year'],r['album']['title'],r['album']['group']))
     return dict(albums=len(albums), counts=dict(counts), items=items)
