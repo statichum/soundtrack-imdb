@@ -19,7 +19,8 @@ def visit(page, url, selector):
     response = page.goto(url, wait_until='domcontentloaded', timeout=90000)
     if not response.ok:
         raise ValueError('Page unavailable')
-    page.locator(selector).first.wait_for(state='attached', timeout=30000)
+    print('Waiting for',selector)
+    page.locator(selector).first.wait_for(state='attached', timeout=65000)
     if page.url.split('?')[0] != url or not page.locator('a[href^="/logout"]').count():
         raise ValueError('Unexpected page')
 
@@ -35,15 +36,19 @@ def prepare(page, group, film, year, artist, imdb, source):
     if not title.startswith(film) or 'Soundtrack' not in title or artist not in page.title():
         raise ValueError('Unexpected album')
     links = page.locator('.external-link-item input[type=url]')
-    read = 'els=>els.map(e=>e.value).filter(Boolean).sort()'
-    before = links.evaluate_all(read)
+    saved = page.locator('.external-link-item a.url')
+    read = 'els=>els.map(e=>e.getAttribute("href")).sort()'
+    before = saved.evaluate_all(read)
     if any('imdb.com' in s.lower() for s in before) or links.last.input_value():
         raise ValueError('Existing IMDb link or missing empty slot')
     field = links.last
     field.fill(url)
     page.locator('textarea[name="edit-release-group.edit_note"]').click()
-    page.get_by_text('IMDb', exact=True).first.wait_for(timeout=15000)
-    if links.evaluate_all(read) != sorted(before + [url]):
+    page.wait_for_timeout(2200)
+    print('Link type',page.locator('.external-link-item').last.evaluate('e=>e.parentElement.innerText').strip()[-120:])
+    if 'IMDb' not in page.locator('.external-link-item a.url[href="' + url + '"]').evaluate('e=>e.closest("tbody").innerText'):
+        raise ValueError('No IMDb relationship type')
+    if saved.evaluate_all(read) != sorted(before + [url]):
         raise ValueError('Unexpected link changes')
     page.locator('textarea[name="edit-release-group.edit_note"]').fill(
         f'Adding the IMDb link for {film} ({year}). The film title, release year and composer '
@@ -89,4 +94,6 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as error:
+        import traceback
+        print([t.lineno for t in traceback.extract_tb(error.__traceback__) if t.filename == '<stdin>'])
         sys.exit(type(error).__name__ + (' ' + str(error) if isinstance(error, ValueError) else ''))
